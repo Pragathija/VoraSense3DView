@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>VoraSense AI — 3D User Flow</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap');
+
+  *{margin:0;padding:0;box-sizing:border-box;}
+
+  :root {
+    --teal:#00d4c8;
+    --blue:#3b82f6;
+    --purple:#8b5cf6;
+    --cyan:#06b6d4;
+    --dark:#040d1a;
+    --dark2:#070f1f;
+    --card:#0c1829;
+    --border:rgba(0,212,200,0.15);
+    --text:#e2e8f0;
+    --muted:#64748b;
+  }
+
+  html,body{width:100%;height:100%;overflow:hidden;background:var(--dark);font-family:'Space Grotesk',sans-serif;}
+
+  #canvas{display:block;width:100%;height:100%;}
+
+  /* HUD */
+  #hud{
+    position:fixed;top:0;left:0;width:100%;height:100%;
+    pointer-events:none;z-index:10;
+  }
+
+  #top-bar{
+    position:absolute;top:0;left:0;right:0;
+    padding:20px 32px;
+    display:flex;align-items:center;justify-content:space-between;
+    background:linear-gradient(to bottom,rgba(4,13,26,0.95),transparent);
+    pointer-events:all;
+  }
+  .logo{display:flex;align-items:center;gap:10px;}
+  .logo-mark{
+    width:36px;height:36px;border-radius:8px;
+    background:linear-gradient(135deg,var(--teal),var(--blue));
+    display:flex;align-items:center;justify-content:center;
+    font-size:16px;font-weight:700;color:#000;
+  }
+  .logo-text{font-size:18px;font-weight:600;color:var(--text);letter-spacing:-0.5px;}
+  .logo-sub{font-size:11px;color:var(--teal);font-family:'DM Mono',monospace;letter-spacing:1px;}
+
+  .hint-pill{
+    display:flex;align-items:center;gap:8px;
+    background:rgba(255,255,255,0.04);
+    border:1px solid rgba(255,255,255,0.08);
+    border-radius:100px;padding:8px 16px;
+    font-size:12px;color:var(--muted);
+    pointer-events:none;
+  }
+  .hint-dot{width:6px;height:6px;border-radius:50%;background:var(--teal);animation:pulse 2s infinite;}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+
+  /* Step selector */
+  #step-nav{
+    position:absolute;bottom:32px;left:50%;transform:translateX(-50%);
+    display:flex;align-items:center;gap:8px;
+    background:rgba(4,13,26,0.85);
+    border:1px solid var(--border);
+    border-radius:100px;padding:8px 16px;
+    pointer-events:all;
+    backdrop-filter:blur(20px);
+  }
+  .step-btn{
+    width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,0.1);
+    background:transparent;color:var(--muted);
+    font-size:12px;font-weight:600;cursor:pointer;
+    transition:all 0.2s;font-family:'Space Grotesk',sans-serif;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .step-btn:hover{border-color:var(--teal);color:var(--teal);}
+  .step-btn.active{background:var(--teal);border-color:var(--teal);color:#000;}
+
+  .nav-sep{width:1px;height:20px;background:rgba(255,255,255,0.08);}
+
+  .nav-arrow{
+    width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,0.1);
+    background:transparent;color:var(--text);cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    transition:all 0.2s;font-size:14px;
+  }
+  .nav-arrow:hover{border-color:var(--teal);color:var(--teal);}
+
+  /* Info panel */
+  #info-panel{
+    position:absolute;top:50%;right:32px;transform:translateY(-50%);
+    width:280px;
+    background:rgba(7,15,31,0.9);
+    border:1px solid var(--border);
+    border-radius:16px;padding:24px;
+    pointer-events:all;
+    backdrop-filter:blur(24px);
+    transition:all 0.4s cubic-bezier(0.4,0,0.2,1);
+  }
+  .panel-step-num{
+    font-family:'DM Mono',monospace;font-size:11px;
+    color:var(--teal);letter-spacing:2px;margin-bottom:8px;
+  }
+  .panel-title{font-size:20px;font-weight:600;color:var(--text);line-height:1.2;margin-bottom:4px;}
+  .panel-sub{font-size:13px;color:var(--muted);margin-bottom:20px;}
+
+  .panel-divider{height:1px;background:var(--border);margin-bottom:16px;}
+
+  .callout-list{display:flex;flex-direction:column;gap:10px;}
+  .callout-item{
+    display:flex;gap:10px;align-items:flex-start;
+    padding:10px;border-radius:8px;
+    background:rgba(255,255,255,0.02);
+    border:1px solid rgba(255,255,255,0.04);
+  }
+  .callout-dot{
+    width:8px;height:8px;border-radius:50%;
+    flex-shrink:0;margin-top:4px;
+  }
+  .callout-content{}
+  .callout-label{font-size:11px;font-weight:600;color:var(--text);margin-bottom:2px;}
+  .callout-desc{font-size:11px;color:var(--muted);line-height:1.5;}
+
+  /* Screen preview */
+  #screen-preview{
+    position:absolute;top:50%;left:32px;transform:translateY(-50%);
+    width:220px;
+    background:rgba(7,15,31,0.9);
+    border:1px solid var(--border);
+    border-radius:16px;overflow:hidden;
+    pointer-events:none;
+    backdrop-filter:blur(24px);
+    transition:all 0.4s cubic-bezier(0.4,0,0.2,1);
+  }
+  .preview-chrome{
+    height:28px;background:rgba(0,0,0,0.4);
+    border-bottom:1px solid rgba(255,255,255,0.06);
+    display:flex;align-items:center;padding:0 10px;gap:5px;
+  }
+  .chrome-dot{width:7px;height:7px;border-radius:50%;}
+  .preview-body{padding:12px;}
+  .preview-nav{
+    display:flex;align-items:center;justify-content:space-between;
+    padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,0.05);
+    margin-bottom:10px;
+  }
+  .preview-logo{font-size:10px;font-weight:600;color:var(--teal);}
+  .preview-btn{
+    font-size:8px;padding:3px 8px;border-radius:100px;
+    background:var(--teal);color:#000;font-weight:600;
+  }
+
+  /* Progress indicator */
+  #progress-bar{
+    position:absolute;bottom:0;left:0;right:0;height:2px;
+    background:rgba(255,255,255,0.05);
+  }
+  #progress-fill{
+    height:100%;background:linear-gradient(90deg,var(--teal),var(--blue));
+    transition:width 0.6s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  /* Loading */
+  #loading{
+    position:fixed;inset:0;background:var(--dark);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    z-index:100;transition:opacity 0.8s;
+  }
+  .load-logo{font-size:32px;font-weight:700;color:var(--teal);margin-bottom:12px;letter-spacing:-1px;}
+  .load-sub{font-size:13px;color:var(--muted);margin-bottom:32px;}
+  .load-bar{width:200px;height:2px;background:rgba(255,255,255,0.05);border-radius:1px;overflow:hidden;}
+  .load-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--teal),var(--blue));
+    animation:loading 1.5s ease forwards;}
+  @keyframes loading{to{width:100%}}
+</style>
+</head>
+<body>
+
+<div id="loading">
+  <div class="load-logo">VoraSense AI</div>
+  <div class="load-sub">Loading 3D User Flow...</div>
+  <div class="load-bar"><div class="load-fill"></div></div>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<div id="hud">
+  <div id="top-bar">
+    <div class="logo">
+      <div class="logo-mark">V</div>
+      <div>
+        <div class="logo-text">VoraSense AI</div>
+        <div class="logo-sub">USER FLOW · 3D</div>
+      </div>
+    </div>
+    <div class="hint-pill">
+      <div class="hint-dot"></div>
+      Drag to orbit &nbsp;·&nbsp; Scroll to zoom &nbsp;·&nbsp; Click panels to focus
+    </div>
+  </div>
+
+  <div id="screen-preview">
+    <div class="preview-chrome">
+      <div class="chrome-dot" style="background:#ff5f57"></div>
+      <div class="chrome-dot" style="background:#febc2e"></div>
+      <div class="chrome-dot" style="background:#28c840"></div>
+    </div>
+    <div class="preview-body" id="preview-content"></div>
+  </div>
+
+  <div id="info-panel">
+    <div class="panel-step-num" id="panel-step-num">STEP 01 / 06</div>
+    <div class="panel-title" id="panel-title">Visitor lands on VoraSense</div>
+    <div class="panel-sub" id="panel-sub">First impression — homepage</div>
+    <div class="panel-divider"></div>
+    <div class="callout-list" id="callout-list"></div>
+  </div>
+
+  <div id="step-nav">
+    <button class="nav-arrow" id="btn-prev">&#8592;</button>
+    <div class="nav-sep"></div>
+    <button class="step-btn active" onclick="goToStep(0)">1</button>
+    <button class="step-btn" onclick="goToStep(1)">2</button>
+    <button class="step-btn" onclick="goToStep(2)">3</button>
+    <button class="step-btn" onclick="goToStep(3)">4</button>
+    <button class="step-btn" onclick="goToStep(4)">5</button>
+    <button class="step-btn" onclick="goToStep(5)">6</button>
+    <div class="nav-sep"></div>
+    <button class="nav-arrow" id="btn-next">&#8594;</button>
+  </div>
+
+  <div id="progress-bar"><div id="progress-fill"></div></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const STEPS = [
+  {
+    title:'Visitor lands on VoraSense',
+    sub:'First impression — homepage',
+    color:0x00d4c8,
+    colorHex:'#00d4c8',
+    callouts:[
+      {label:'Badge pill',color:'#00d4c8',desc:'"AI-Powered Inclusive Learning" communicates purpose instantly.'},
+      {label:'Dual CTA',color:'#3b82f6',desc:'"Get Started Free" for ready visitors, "See How It Works" for curious ones.'},
+      {label:'Social proof',color:'#22c55e',desc:'Stats bar (10K+, 98%, 4.9★) builds trust before the user scrolls.'},
+    ],
+    preview:`
+      <div style="text-align:center;margin-bottom:8px;">
+        <div style="display:inline-block;font-size:8px;padding:2px 8px;border-radius:10px;border:1px solid #00d4c8;color:#00d4c8;margin-bottom:6px;">AI-Powered Inclusive Learning</div>
+        <div style="font-size:11px;font-weight:600;color:#e2e8f0;line-height:1.3;margin-bottom:4px;">Adaptive Voice<br>Learning Platform</div>
+        <div style="font-size:8px;color:#64748b;margin-bottom:8px;line-height:1.4;">AI platform for inclusive learning via voice recognition.</div>
+        <div style="display:flex;gap:4px;justify-content:center;">
+          <div style="font-size:8px;padding:4px 8px;border-radius:6px;background:#00d4c8;color:#000;font-weight:600;">Get Started →</div>
+          <div style="font-size:8px;padding:4px 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.15);color:#94a3b8;">How it works</div>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-around;padding-top:8px;border-top:1px solid rgba(255,255,255,0.06);">
+        <div style="text-align:center;"><div style="font-size:11px;font-weight:600;color:#00d4c8;">10K+</div><div style="font-size:7px;color:#64748b;">Learners</div></div>
+        <div style="text-align:center;"><div style="font-size:11px;font-weight:600;color:#00d4c8;">98%</div><div style="font-size:7px;color:#64748b;">Satisfaction</div></div>
+        <div style="text-align:center;"><div style="font-size:11px;font-weight:600;color:#00d4c8;">4.9★</div><div style="font-size:7px;color:#64748b;">Rating</div></div>
+      </div>`
+  },
+  {
+    title:'User creates an account',
+    sub:'Sign up — minimal friction',
+    color:0x22c55e,
+    colorHex:'#22c55e',
+    callouts:[
+      {label:'Minimal fields',color:'#00d4c8',desc:'Only 3 required inputs — name, email, password. Low entry friction.'},
+      {label:'Goal selection',color:'#3b82f6',desc:'Academic vs Professional lets AI personalise content from day one.'},
+      {label:'Social login',color:'#22c55e',desc:'Google/Microsoft options reduce sign-up drop-off significantly.'},
+    ],
+    preview:`
+      <div style="font-size:11px;font-weight:600;color:#e2e8f0;margin-bottom:10px;">Create your account</div>
+      <div style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px;">
+        <div style="padding:5px 8px;border-radius:5px;border:1px solid rgba(255,255,255,0.1);font-size:8px;color:#94a3b8;">Pragathi J</div>
+        <div style="padding:5px 8px;border-radius:5px;border:1px solid rgba(255,255,255,0.1);font-size:8px;color:#94a3b8;">pragathi@example.com</div>
+        <div style="padding:5px 8px;border-radius:5px;border:1px solid rgba(255,255,255,0.1);font-size:8px;color:#94a3b8;">••••••••</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:8px;">
+        <div style="padding:5px;border-radius:5px;border:1.5px solid #22c55e;font-size:8px;color:#22c55e;text-align:center;">Academic</div>
+        <div style="padding:5px;border-radius:5px;border:1px solid rgba(255,255,255,0.1);font-size:8px;color:#64748b;text-align:center;">Professional</div>
+      </div>
+      <div style="padding:6px;border-radius:5px;background:#22c55e;font-size:8px;font-weight:600;color:#000;text-align:center;">Create account</div>`
+  },
+  {
+    title:'Personalised dashboard',
+    sub:'Home screen after login',
+    color:0x3b82f6,
+    colorHex:'#3b82f6',
+    callouts:[
+      {label:'Streak counter',color:'#00d4c8',desc:'Daily streak is the #1 habit-forming mechanism in learning apps.'},
+      {label:'Progress bars',color:'#3b82f6',desc:'Visual completion cues trigger the "completion instinct".'},
+      {label:'AI recommendations',color:'#22c55e',desc:'"Continue learning" is personalised, not a generic course catalogue.'},
+    ],
+    preview:`
+      <div style="font-size:11px;font-weight:600;color:#e2e8f0;margin-bottom:8px;">Good morning, Pragathi 👋</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:8px;">
+        <div style="padding:5px;border-radius:5px;background:rgba(255,255,255,0.04);text-align:center;">
+          <div style="font-size:13px;font-weight:600;color:#3b82f6;">7</div><div style="font-size:7px;color:#64748b;">Streak</div>
+        </div>
+        <div style="padding:5px;border-radius:5px;background:rgba(255,255,255,0.04);text-align:center;">
+          <div style="font-size:13px;font-weight:600;color:#3b82f6;">62%</div><div style="font-size:7px;color:#64748b;">Goal</div>
+        </div>
+        <div style="padding:5px;border-radius:5px;background:rgba(255,255,255,0.04);text-align:center;">
+          <div style="font-size:13px;font-weight:600;color:#3b82f6;">4</div><div style="font-size:7px;color:#64748b;">Courses</div>
+        </div>
+      </div>
+      <div style="font-size:8px;color:#64748b;margin-bottom:5px;">CONTINUE LEARNING</div>
+      <div style="padding:6px;border-radius:6px;background:rgba(255,255,255,0.04);border:1px solid rgba(59,130,246,0.2);margin-bottom:4px;">
+        <div style="font-size:9px;font-weight:600;color:#e2e8f0;margin-bottom:3px;">🧠 Adaptive Voice AI</div>
+        <div style="height:3px;border-radius:2px;background:rgba(255,255,255,0.08);">
+          <div style="width:38%;height:100%;border-radius:2px;background:#3b82f6;"></div>
+        </div>
+      </div>
+      <div style="padding:6px;border-radius:6px;background:rgba(255,255,255,0.04);border:1px solid rgba(59,130,246,0.2);">
+        <div style="font-size:9px;font-weight:600;color:#e2e8f0;margin-bottom:3px;">🎤 Speech Recognition</div>
+        <div style="height:3px;border-radius:2px;background:rgba(255,255,255,0.08);">
+          <div style="width:12%;height:100%;border-radius:2px;background:#3b82f6;"></div>
+        </div>
+      </div>`
+  },
+  {
+    title:'User studies a lesson',
+    sub:'AI-assisted learning experience',
+    color:0x8b5cf6,
+    colorHex:'#8b5cf6',
+    callouts:[
+      {label:'AI Tutor inline',color:'#8b5cf6',desc:'Plain-language explanation appears right in the lesson — no Googling needed.'},
+      {label:'Smart summary',color:'#00d4c8',desc:'One tap condenses the lesson for quick revision before exams.'},
+      {label:'Contextual AI chat',color:'#3b82f6',desc:'AI answers follow-ups in context, not generically.'},
+    ],
+    preview:`
+      <div style="font-size:10px;font-weight:600;color:#e2e8f0;margin-bottom:6px;">Module 3: Voice model adaptation</div>
+      <div style="font-size:8px;color:#94a3b8;line-height:1.5;margin-bottom:8px;">Voice recognition systems use acoustic models trained on phoneme sequences. Adaptive algorithms retrain on individual vocal patterns...</div>
+      <div style="font-size:7px;color:#64748b;margin-bottom:3px;">AI TUTOR SAYS</div>
+      <div style="padding:7px;border-radius:0 7px 7px 7px;background:rgba(139,92,246,0.15);border:1px solid rgba(139,92,246,0.3);font-size:8px;color:#c4b5fd;line-height:1.4;margin-bottom:8px;">
+        Think of it like autocorrect — but for your unique voice. The more you use it, the smarter it gets.
+      </div>
+      <div style="display:flex;gap:4px;">
+        <div style="flex:1;padding:4px;border-radius:4px;border:1px solid rgba(255,255,255,0.1);font-size:7px;color:#64748b;text-align:center;">Summary</div>
+        <div style="flex:1;padding:4px;border-radius:4px;border:1px solid rgba(255,255,255,0.1);font-size:7px;color:#64748b;text-align:center;">Ask AI</div>
+        <div style="flex:1;padding:4px;border-radius:4px;background:#8b5cf6;font-size:7px;color:#fff;text-align:center;">Next →</div>
+      </div>`
+  },
+  {
+    title:'Quiz & instant feedback',
+    sub:'Checkpoint assessment',
+    color:0x22c55e,
+    colorHex:'#22c55e',
+    callouts:[
+      {label:'Instant explanation',color:'#22c55e',desc:'Right or wrong, the AI explains why. This is how learning actually sticks.'},
+      {label:'Score threshold',color:'#3b82f6',desc:'Modules unlock only after passing — ensures mastery before advancing.'},
+      {label:'Regenerated sets',color:'#f59e0b',desc:'Question sets regenerate each attempt so users cannot memorise answers.'},
+    ],
+    preview:`
+      <div style="font-size:10px;font-weight:600;color:#e2e8f0;line-height:1.4;margin-bottom:8px;">What does an adaptive algorithm do?</div>
+      <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:8px;">
+        <div style="padding:5px 7px;border-radius:5px;border:1px solid rgba(239,68,68,0.4);background:rgba(239,68,68,0.08);font-size:8px;color:#fca5a5;">✗ Replaces voice with synthetic</div>
+        <div style="padding:5px 7px;border-radius:5px;border:1px solid rgba(34,197,94,0.4);background:rgba(34,197,94,0.1);font-size:8px;color:#86efac;">✓ Adjusts to individual patterns</div>
+        <div style="padding:5px 7px;border-radius:5px;border:1px solid rgba(255,255,255,0.08);font-size:8px;color:#64748b;">  Increases mic sensitivity</div>
+      </div>
+      <div style="padding:6px;border-radius:6px;background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.2);margin-bottom:6px;font-size:7px;color:#86efac;line-height:1.4;">
+        Correct! Adaptive algorithms personalise recognition to each user's unique voice.
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;padding:6px;border-radius:6px;background:rgba(34,197,94,0.08);">
+        <div style="font-size:16px;font-weight:700;color:#22c55e;">8/10</div>
+        <div style="font-size:8px;color:#86efac;">Module passed · Module 4 unlocked</div>
+      </div>`
+  },
+  {
+    title:'Progress & AI insights',
+    sub:'Analytics dashboard',
+    color:0x06b6d4,
+    colorHex:'#06b6d4',
+    callouts:[
+      {label:'Behavioural AI',color:'#00d4c8',desc:'Not just raw data — actionable advice: "study harder topics on Thursday."'},
+      {label:'Weak area detection',color:'#3b82f6',desc:'AI auto-queues remedial lessons for consistently underperforming topics.'},
+      {label:'Visual habit tracking',color:'#22c55e',desc:'Activity chart makes study habits tangible and motivating at a glance.'},
+    ],
+    preview:`
+      <div style="font-size:10px;font-weight:600;color:#e2e8f0;margin-bottom:8px;">Study activity — this week</div>
+      <div style="display:flex;align-items:flex-end;gap:5px;height:48px;margin-bottom:4px;">
+        ${[30,55,20,80,100,65,10].map((h,i)=>`<div style="flex:1;border-radius:2px 2px 0 0;height:${h}%;background:${i>=3&&i<=5?'#06b6d4':'rgba(6,182,212,0.25)'}"></div>`).join('')}
+      </div>
+      <div style="display:flex;gap:5px;margin-bottom:8px;">
+        ${['M','T','W','T','F','S','S'].map(d=>`<div style="flex:1;font-size:7px;color:#475569;text-align:center;">${d}</div>`).join('')}
+      </div>
+      <div style="padding:6px;border-left:2px solid #06b6d4;background:rgba(6,182,212,0.06);border-radius:0 5px 5px 0;font-size:8px;color:#94a3b8;line-height:1.4;margin-bottom:5px;">
+        <span style="color:#e2e8f0;font-weight:600;">AI:</span> You perform 34% better on Thu–Sat sessions.
+      </div>
+      <div style="padding:6px;border-left:2px solid #f59e0b;background:rgba(245,158,11,0.06);border-radius:0 5px 5px 0;font-size:8px;color:#94a3b8;line-height:1.4;">
+        <span style="color:#e2e8f0;font-weight:600;">Weak area:</span> Phoneme classification — 3 lessons queued.
+      </div>`
+  }
+];
+
+let currentStep = 0;
+let targetStep = 0;
+let isAnimating = false;
+
+// Three.js setup
+const canvas = document.getElementById('canvas');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:false});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setClearColor(0x040d1a, 1);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth/window.innerHeight, 0.1, 200);
+camera.position.set(0, 2, 14);
+
+// Fog
+scene.fog = new THREE.FogExp2(0x040d1a, 0.035);
+
+// Lights
+scene.add(new THREE.AmbientLight(0xffffff, 0.3));
+const dirLight = new THREE.DirectionalLight(0x00d4c8, 1.2);
+dirLight.position.set(5, 10, 5);
+scene.add(dirLight);
+const fillLight = new THREE.DirectionalLight(0x3b82f6, 0.6);
+fillLight.position.set(-5, -2, 3);
+scene.add(fillLight);
+
+// Grid floor
+function makeGrid() {
+  const size = 60, divisions = 30;
+  const g = new THREE.GridHelper(size, divisions, 0x0d2040, 0x0d2040);
+  g.position.y = -4;
+  g.material.transparent = true;
+  g.material.opacity = 0.6;
+  scene.add(g);
+}
+makeGrid();
+
+// Floating particles
+const particleGeo = new THREE.BufferGeometry();
+const pCount = 300;
+const pPos = new Float32Array(pCount * 3);
+for(let i = 0; i < pCount; i++) {
+  pPos[i*3]   = (Math.random()-0.5)*60;
+  pPos[i*3+1] = (Math.random()-0.5)*30;
+  pPos[i*3+2] = (Math.random()-0.5)*40;
+}
+particleGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+const pMat = new THREE.PointsMaterial({color:0x00d4c8, size:0.05, transparent:true, opacity:0.4});
+const particles = new THREE.Points(particleGeo, pMat);
+scene.add(particles);
+
+// Connection line
+const connGeo = new THREE.BufferGeometry();
+const connMat = new THREE.LineBasicMaterial({color:0x00d4c8, transparent:true, opacity:0.25});
+const connLine = new THREE.Line(connGeo, connMat);
+scene.add(connLine);
+
+// Panel creation
+function createPanel(stepIndex) {
+  const step = STEPS[stepIndex];
+  const group = new THREE.Group();
+
+  const W = 3.2, H = 4.2, D = 0.12;
+
+  // Main card body
+  const bodyGeo = new THREE.BoxGeometry(W, H, D);
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color: 0x0a1628,
+    metalness: 0.1,
+    roughness: 0.8,
+    transparent: true,
+    opacity: 0.95,
+  });
+  const body = new THREE.Mesh(bodyGeo, bodyMat);
+  group.add(body);
+
+  // Edge glow - top border
+  const edgeGeo = new THREE.BoxGeometry(W, 0.04, D+0.01);
+  const edgeMat = new THREE.MeshBasicMaterial({color: step.color, transparent: true, opacity: 0.9});
+  const edge = new THREE.Mesh(edgeGeo, edgeMat);
+  edge.position.y = H/2;
+  group.add(edge);
+
+  // Step number badge
+  const badgeGeo = new THREE.BoxGeometry(0.5, 0.28, D+0.02);
+  const badgeMat = new THREE.MeshBasicMaterial({color: step.color, transparent: true, opacity: 0.95});
+  const badge = new THREE.Mesh(badgeGeo, badgeMat);
+  badge.position.set(-W/2+0.4, H/2-0.28, 0);
+  group.add(badge);
+
+  // Corner accent
+  const cornerGeo = new THREE.BoxGeometry(0.6, 0.04, D+0.01);
+  const cornerMat = new THREE.MeshBasicMaterial({color: step.color, transparent: true, opacity:0.5});
+  const cornerH = new THREE.Mesh(cornerGeo, cornerMat);
+  cornerH.position.set(W/2-0.4, -H/2, 0);
+  group.add(cornerH);
+  const cornerV = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.6, D+0.01), cornerMat.clone());
+  cornerV.position.set(W/2, -H/2+0.4, 0);
+  group.add(cornerV);
+
+  // Section divider line
+  const divGeo = new THREE.BoxGeometry(W*0.85, 0.015, D+0.01);
+  const divMat = new THREE.MeshBasicMaterial({color:0x1e3a5f, transparent:true, opacity:0.8});
+  const div1 = new THREE.Mesh(divGeo, divMat);
+  div1.position.y = H/2 - 0.85;
+  group.add(div1);
+
+  // Content lines (simulating text)
+  const colors_list = [0x334155, 0x1e3a5f, 0x0f2942];
+  const lineWidths = [[W*0.7,0.07],[W*0.55,0.06],[W*0.5,0.06]];
+  lineWidths.forEach(([lw, lh], i) => {
+    const lGeo = new THREE.BoxGeometry(lw, lh, D+0.01);
+    const lMat = new THREE.MeshBasicMaterial({color: colors_list[i], transparent:true, opacity:0.9});
+    const line = new THREE.Mesh(lGeo, lMat);
+    line.position.set(-(W/2 - lw/2 - 0.2), H/2 - 1.1 - i*0.18, 0);
+    group.add(line);
+  });
+
+  // Callout blocks
+  const calloutColors = [step.color, 0x3b82f6, 0x22c55e];
+  for(let i = 0; i < 3; i++) {
+    const bW = W*0.85, bH = 0.55;
+    const bGeo = new THREE.BoxGeometry(bW, bH, D+0.01);
+    const bMat = new THREE.MeshStandardMaterial({
+      color: 0x0d1f38,
+      transparent:true, opacity:0.85,
+      metalness:0, roughness:1
+    });
+    const block = new THREE.Mesh(bGeo, bMat);
+    block.position.set(0, H/2 - 1.7 - i * 0.7, 0);
+    group.add(block);
+
+    // Colored left accent
+    const accentGeo = new THREE.BoxGeometry(0.04, bH, D+0.02);
+    const accentMat = new THREE.MeshBasicMaterial({color: calloutColors[i]||step.color, transparent:true, opacity:0.9});
+    const accent = new THREE.Mesh(accentGeo, accentMat);
+    accent.position.set(-bW/2, H/2 - 1.7 - i * 0.7, 0);
+    group.add(accent);
+
+    // Mini content lines in callout
+    [0.18, 0.05].forEach((lineW_offset, li) => {
+      const mlW = bW * (0.65 - lineW_offset);
+      const mlGeo = new THREE.BoxGeometry(mlW, 0.05, D+0.02);
+      const mlMat = new THREE.MeshBasicMaterial({color:0x1e3a5f, transparent:true, opacity:0.9});
+      const ml = new THREE.Mesh(mlGeo, mlMat);
+      ml.position.set(0.06, H/2 - 1.7 - i*0.7 + 0.13 - li*0.16, 0);
+      group.add(ml);
+    });
+  }
+
+  // Subtle inner glow plane
+  const glowGeo = new THREE.PlaneGeometry(W*0.9, H*0.9);
+  const glowMat = new THREE.MeshBasicMaterial({
+    color: step.color,
+    transparent: true,
+    opacity: 0.025,
+  });
+  const glow = new THREE.Mesh(glowGeo, glowMat);
+  glow.position.z = D/2 + 0.001;
+  group.add(glow);
+
+  group.userData = { stepIndex, baseOpacity: 0.95, color: step.color };
+  return group;
+}
+
+// Layout panels in a curved arc
+const panels = [];
+const panelPositions = [];
+const PANEL_COUNT = 6;
+const ARC_RADIUS = 9;
+const ARC_SPREAD = Math.PI * 0.65;
+
+for(let i = 0; i < PANEL_COUNT; i++) {
+  const t = (i / (PANEL_COUNT-1)) - 0.5;
+  const angle = t * ARC_SPREAD;
+  const x = Math.sin(angle) * ARC_RADIUS;
+  const z = -Math.cos(angle) * ARC_RADIUS + ARC_RADIUS;
+  const y = -Math.sin(Math.abs(t)*1.2) * 1.5;
+  panelPositions.push(new THREE.Vector3(x, y, z));
+
+  const panel = createPanel(i);
+  panel.position.copy(panelPositions[i]);
+  panel.rotation.y = -angle;
+  scene.add(panel);
+  panels.push(panel);
+}
+
+// Connection line between panels
+function updateConnLine() {
+  const pts = panelPositions.map(p => p.clone().add(new THREE.Vector3(0,0,0)));
+  connGeo.setFromPoints(pts);
+}
+updateConnLine();
+
+// Camera target positions (looking at each panel)
+function getCameraTarget(stepIndex) {
+  const pos = panelPositions[stepIndex];
+  const angle = ((stepIndex/(PANEL_COUNT-1))-0.5) * ARC_SPREAD;
+  const camDist = 5.5;
+  const cx = pos.x + Math.sin(angle) * camDist;
+  const cz = pos.z + Math.cos(angle) * camDist + 0.5;
+  return {
+    pos: new THREE.Vector3(cx, pos.y + 1.2, cz),
+    target: pos.clone().add(new THREE.Vector3(0, 0.2, 0))
+  };
+}
+
+// Smooth camera animation
+let camPos = camera.position.clone();
+let camTarget = new THREE.Vector3(0, 0, 0);
+let camTargetGoal = new THREE.Vector3(0, 1, 3);
+let camPosGoal = new THREE.Vector3(0, 2, 14);
+
+function goToStep(idx) {
+  if(idx < 0 || idx >= PANEL_COUNT) return;
+  currentStep = idx;
+  const ct = getCameraTarget(idx);
+  camPosGoal.copy(ct.pos);
+  camTargetGoal.copy(ct.target);
+  updateHUD(idx);
+  updateStepButtons(idx);
+  document.getElementById('progress-fill').style.width = ((idx/(PANEL_COUNT-1))*100)+'%';
+}
+
+function updateStepButtons(idx) {
+  document.querySelectorAll('.step-btn').forEach((b,i) => {
+    b.classList.toggle('active', i===idx);
+  });
+}
+
+function updateHUD(idx) {
+  const s = STEPS[idx];
+  document.getElementById('panel-step-num').textContent = `STEP 0${idx+1} / 0${PANEL_COUNT}`;
+  document.getElementById('panel-title').textContent = s.title;
+  document.getElementById('panel-sub').textContent = s.sub;
+  document.getElementById('preview-content').innerHTML = `
+    <div class="preview-nav">
+      <span class="preview-logo">VoraSense</span>
+      <span class="preview-btn">Sign Up</span>
+    </div>` + s.preview;
+
+  const cl = document.getElementById('callout-list');
+  cl.innerHTML = s.callouts.map(c=>`
+    <div class="callout-item">
+      <div class="callout-dot" style="background:${c.color}"></div>
+      <div class="callout-content">
+        <div class="callout-label">${c.label}</div>
+        <div class="callout-desc">${c.desc}</div>
+      </div>
+    </div>`).join('');
+}
+
+// Orbit controls (manual)
+let isDragging = false, prevMouse = {x:0,y:0};
+let orbitAngleH = 0, orbitAngleV = 0;
+let orbitGoalH = 0, orbitGoalV = 0;
+let zoom = 1, zoomGoal = 1;
+
+canvas.addEventListener('mousedown', e => {
+  isDragging = true;
+  prevMouse = {x:e.clientX, y:e.clientY};
+});
+window.addEventListener('mouseup', () => isDragging = false);
+window.addEventListener('mousemove', e => {
+  if(!isDragging) return;
+  orbitGoalH += (e.clientX - prevMouse.x) * 0.003;
+  orbitGoalV += (e.clientY - prevMouse.y) * 0.002;
+  orbitGoalV = Math.max(-0.4, Math.min(0.4, orbitGoalV));
+  prevMouse = {x:e.clientX, y:e.clientY};
+});
+canvas.addEventListener('wheel', e => {
+  zoomGoal = Math.max(0.6, Math.min(2.0, zoomGoal + e.deltaY*0.001));
+},{passive:true});
+
+// Touch
+let lastTouchX = 0, lastTouchY = 0;
+canvas.addEventListener('touchstart', e => {
+  lastTouchX = e.touches[0].clientX;
+  lastTouchY = e.touches[0].clientY;
+});
+canvas.addEventListener('touchmove', e => {
+  orbitGoalH += (e.touches[0].clientX - lastTouchX) * 0.004;
+  orbitGoalV += (e.touches[0].clientY - lastTouchY) * 0.003;
+  orbitGoalV = Math.max(-0.4, Math.min(0.4, orbitGoalV));
+  lastTouchX = e.touches[0].clientX;
+  lastTouchY = e.touches[0].clientY;
+},{passive:true});
+
+// Click on panel
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+canvas.addEventListener('click', e => {
+  mouse.x = (e.clientX/window.innerWidth)*2-1;
+  mouse.y = -(e.clientY/window.innerHeight)*2+1;
+  raycaster.setFromCamera(mouse, camera);
+  const allMeshes = [];
+  panels.forEach(p => p.traverse(c => { if(c.isMesh) allMeshes.push(c); }));
+  const hits = raycaster.intersectObjects(allMeshes);
+  if(hits.length > 0) {
+    let obj = hits[0].object;
+    while(obj.parent && !obj.userData.stepIndex !== undefined) {
+      if(obj.userData.stepIndex !== undefined) break;
+      obj = obj.parent;
+    }
+    // find which panel
+    panels.forEach((p,i) => {
+      if(p === obj || p.children.includes(obj)) {
+        goToStep(i);
+      }
+    });
+  }
+});
+
+// Nav buttons
+document.getElementById('btn-prev').addEventListener('click', () => goToStep(Math.max(0, currentStep-1)));
+document.getElementById('btn-next').addEventListener('click', () => goToStep(Math.min(PANEL_COUNT-1, currentStep+1)));
+
+// Keyboard
+window.addEventListener('keydown', e => {
+  if(e.key==='ArrowRight'||e.key==='ArrowDown') goToStep(Math.min(PANEL_COUNT-1, currentStep+1));
+  if(e.key==='ArrowLeft'||e.key==='ArrowUp') goToStep(Math.max(0, currentStep-1));
+});
+
+// Window resize
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// Init
+updateHUD(0);
+goToStep(0);
+
+// Animate
+let t = 0;
+const clock = new THREE.Clock();
+
+function lerp(a, b, f) { return a + (b-a)*f; }
+
+function animate() {
+  requestAnimationFrame(animate);
+  const delta = clock.getDelta();
+  t += delta;
+
+  // Smooth orbit
+  orbitAngleH = lerp(orbitAngleH, orbitGoalH, 0.06);
+  orbitAngleV = lerp(orbitAngleV, orbitGoalV, 0.06);
+  zoom = lerp(zoom, zoomGoal, 0.06);
+
+  // Smooth camera to goal
+  camPosGoal.y = getCameraTarget(currentStep).pos.y;
+  const finalPos = new THREE.Vector3(
+    camPosGoal.x + Math.sin(orbitAngleH) * 3,
+    camPosGoal.y + orbitAngleV * 3,
+    camPosGoal.z + Math.cos(orbitAngleH) * 1
+  );
+
+  camera.position.lerp(finalPos.multiplyScalar(zoom * 0.7 + 0.3), 0.05);
+  camTarget.lerp(camTargetGoal, 0.05);
+  camera.lookAt(camTarget);
+
+  // Panel animations
+  panels.forEach((panel, i) => {
+    const isActive = i === currentStep;
+    const dist = Math.abs(i - currentStep);
+    const targetScale = isActive ? 1.05 : (dist===1 ? 0.95 : 0.88);
+    panel.scale.lerp(new THREE.Vector3(targetScale,targetScale,targetScale), 0.06);
+
+    // Floating bob
+    const bob = Math.sin(t*0.6 + i*1.1) * 0.06;
+    panel.position.y = panelPositions[i].y + bob + (isActive ? 0.15 : 0);
+
+    // Rotation sway
+    const base_angle = ((i/(PANEL_COUNT-1))-0.5)*ARC_SPREAD;
+    panel.rotation.y = lerp(panel.rotation.y, -base_angle + (isActive ? 0 : 0), 0.05);
+
+    // Active panel glow — tweak children
+    panel.traverse(child => {
+      if(child.isMesh && child.material.transparent) {
+        if(child.geometry.type === 'PlaneGeometry') {
+          child.material.opacity = isActive ? (0.04 + Math.sin(t*2)*0.02) : 0.015;
+        }
+      }
+    });
+  });
+
+  // Particle drift
+  particles.rotation.y = t * 0.015;
+  particles.rotation.x = Math.sin(t*0.05)*0.05;
+
+  // Gentle auto-rotate when idle
+  if(!isDragging) orbitGoalH += 0.0003;
+
+  renderer.render(scene, camera);
+}
+
+// Hide loader
+setTimeout(() => {
+  document.getElementById('loading').style.opacity = '0';
+  setTimeout(() => document.getElementById('loading').style.display='none', 800);
+  animate();
+}, 1600);
+</script>
+</body>
+</html>
